@@ -15,21 +15,42 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pyezvizapi import EzvizClient
-from pyezvizapi.exceptions import PyEzvizError
-
-# Internal pieces of pyezvizapi (installed by ezviz_rtsp). Tested with 1.0.5.0;
-# version 2.0 moves them, so a missing piece disables the integration with a clear message.
+# Internal pieces of pyezvizapi. ezviz_rtsp 2.x ships its own copy inside the
+# integration (custom_components.ezviz_rtsp.pyezvizapi, stream code under
+# streaming/cloud/); 1.x installed pyezvizapi 1.0.5.0 as a package. The client,
+# its exceptions and the stream code must all come from the SAME copy, or an
+# error raised by the client would not be caught here. A missing piece disables
+# the integration with a clear message.
 try:
-    from pyezvizapi import stream as st
-    from pyezvizapi.cloud_stream import get_cloud_stream_info
-except ImportError:  # pragma: no cover - depends on the installed library
-    st = None
-    get_cloud_stream_info = None
+    from custom_components.ezviz_rtsp.pyezvizapi.client import EzvizClient
+    from custom_components.ezviz_rtsp.pyezvizapi.exceptions import PyEzvizError
+    from custom_components.ezviz_rtsp.pyezvizapi.streaming.cloud import protocol as st
+    from custom_components.ezviz_rtsp.pyezvizapi.streaming.cloud.bootstrap import (
+        get_cloud_stream_info,
+    )
+
+    LIBRARY = "pyezvizapi bundled with ezviz_rtsp 2.x"
+except ImportError:  # ezviz_rtsp 1.x: the separately installed package
+    LIBRARY = "pyezvizapi package"
+    try:
+        from pyezvizapi import EzvizClient
+        from pyezvizapi.exceptions import PyEzvizError
+    except ImportError:  # pragma: no cover - neither copy present
+        EzvizClient = None
+
+        class PyEzvizError(Exception):  # type: ignore[no-redef]
+            """Placeholder so the module imports; check_library() reports the problem."""
+
+    try:
+        from pyezvizapi import stream as st
+        from pyezvizapi.cloud_stream import get_cloud_stream_info
+    except ImportError:  # pragma: no cover - depends on the installed library
+        st = None
+        get_cloud_stream_info = None
 
 _LOGGER = logging.getLogger(__name__)
 
-TESTED_VERSION = "1.0.5.0"
+TESTED_VERSION = "1.0.5.0 or the copy bundled with ezviz_rtsp 2.1.0"
 _REQUIRED = (
     "VtmStreamClient",
     "build_stream_info_request",
@@ -60,10 +81,15 @@ class PlaybackError(Exception):
 
 def check_library() -> str | None:
     """None if the installed pyezvizapi has what we need, else a readable problem."""
-    try:
-        installed = version("pyezvizapi")
-    except PackageNotFoundError:
-        installed = "?"
+    if LIBRARY.startswith("pyezvizapi bundled"):
+        installed = "(bundled with ezviz_rtsp)"
+    else:
+        try:
+            installed = version("pyezvizapi")
+        except PackageNotFoundError:
+            installed = "?"
+    if EzvizClient is None:
+        return "pyezvizapi not found (is ezviz_rtsp installed?)"
     if st is None or get_cloud_stream_info is None:
         return f"pyezvizapi {installed} has no cloud stream module (tested with {TESTED_VERSION})"
     missing = [name for name in _REQUIRED if not hasattr(st, name)]

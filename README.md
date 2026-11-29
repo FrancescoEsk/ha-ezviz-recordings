@@ -24,7 +24,7 @@ clips are fetched through the EZVIZ cloud relay, the same way the EZVIZ app does
 | What | Why |
 |---|---|
 | [**ezviz_rtsp**](https://github.com/tarasifua/ezviz_rtsp) ("Ezviz Cloud with Video") set up with your EZVIZ account | EZVIZ Recordings reuses its login and camera list – no second login, no MFA prompt |
-| `pyezvizapi` **1.0.5.0** (installed by ezviz_rtsp) | the cloud playback code uses parts of it; other versions are refused with a clear log message |
+| `pyezvizapi` **1.0.5.0** (ezviz_rtsp 1.x) or the copy bundled with **ezviz_rtsp 2.x** (tested 2.1.0) | the cloud playback code uses parts of it; other versions are refused with a clear log message |
 | Home Assistant 2025.1 or newer | |
 | Video encryption **off** on the camera (EZVIZ app → camera settings) | encrypted recordings are not supported yet |
 
